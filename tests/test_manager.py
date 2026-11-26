@@ -50,8 +50,10 @@ class StorageTests(unittest.TestCase):
 
     def apply(self, entries, groups=(), **kwargs):
         expected = {e.key: signature(e) for e in entries}
+        all_entries = kwargs.pop("all_entries", entries)
         archive, good, failed, self.notes = delete(entries, expected, self.dest, groups, detector=lambda: set(),
-                                                   recycler=self.recycle, **kwargs, create_backup=True)
+                                                   recycler=self.recycle, all_entries=all_entries,
+                                                   **kwargs, create_backup=True)
         return archive, good, failed
 
     def test_only_checked_session_deleted_original_auth_and_other_chat_preserved(self):
@@ -333,7 +335,8 @@ class StorageTests(unittest.TestCase):
         e = self.claude(1)[0]
         calls = iter([set(), {"Claude"}])
         _, good, failed, _ = delete([e], {e.key: signature(e)}, self.dest, detector=lambda: next(calls),
-                                    recycler=self.recycle, workspaces=[str(self.original)], create_backup=True)
+                                    recycler=self.recycle, workspaces=[str(self.original)], all_entries=[e],
+                                    create_backup=True)
         self.assertFalse(good)
         self.assertTrue((self.original / "source.py").exists())
 

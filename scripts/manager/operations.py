@@ -359,9 +359,13 @@ def delete(entries: Iterable[Entry], expected: Any, destination: Path | None=Non
     if not entries:
         raise ValueError("선택한 항목 없음")
     entries, workspaces, project_groups = list(entries), tuple(workspaces), set(project_groups)
+    if workspaces and all_entries is None:
+        raise ValueError("작업 폴더 삭제에는 전체 대화 목록이 필요함")
     everything = list(all_entries) if all_entries is not None else list(entries)
-    homes = ai_homes(e for e in everything if e.kind != "artifact")
     selected = {e.key for e in entries}
+    if workspaces and not selected.issubset({e.key for e in everything}):
+        raise ValueError("전체 대화 목록에서 선택한 대화를 찾을 수 없음")
+    homes = ai_homes(e for e in everything if e.kind != "artifact")
     for path in workspaces:
         reason = workspace_problem(path, everything, selected, homes)
         if reason:

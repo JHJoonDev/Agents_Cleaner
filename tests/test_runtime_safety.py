@@ -219,9 +219,11 @@ class MutationSafetyTests(unittest.TestCase):
             path.unlink()
 
     def delete(self, **kwargs):
+        all_entries = kwargs.pop("all_entries", [self.entry])
         return ops.delete([self.entry], {self.entry.key: signature(self.entry)},
                           kwargs.pop("destination", self.destination), detector=kwargs.pop("detector", lambda: set()),
-                          recycler=self.recycler, **kwargs, create_backup=True)
+                          recycler=self.recycler, all_entries=all_entries,
+                          **kwargs, create_backup=True)
 
     def junction(self, path, target):
         if os.name != "nt":
@@ -236,6 +238,23 @@ class MutationSafetyTests(unittest.TestCase):
             self.delete(destination=self.workspace / "backups", workspaces=[str(self.workspace)])
         self.recycler.assert_not_called()
         self.assertTrue(self.chat.exists())
+
+    def test_workspace_deletion_requires_complete_inventory(self):
+        other_sid = str(uuid.uuid4())
+        other_chat = self.folder / f"{other_sid}.jsonl"
+        other_chat.write_text("unselected chat", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "전체 대화 목록"):
+            ops.delete([self.entry], {self.entry.key: signature(self.entry)}, self.destination,
+                       detector=lambda: set(), recycler=self.recycler,
+                       workspaces=[str(self.workspace)])
+        with self.assertRaisesRegex(ValueError, "전체 대화 목록"):
+            ops.delete([self.entry], {self.entry.key: signature(self.entry)}, self.destination,
+                       detector=lambda: set(), recycler=self.recycler,
+                       workspaces=[str(self.workspace)], all_entries=[])
+        self.recycler.assert_not_called()
+        self.assertTrue(self.chat.exists())
+        self.assertTrue(other_chat.exists())
+        self.assertTrue((self.workspace / "source.py").exists())
 
     def test_detector_malformed_responses_never_allow_mutation(self):
         for response in (None, [], {}, "", {"Unknown"}):
